@@ -1,4 +1,4 @@
-# Tinkers' Part Affixes & Reforging — playtest qualification inventory
+# Tinkers' Construct: Part Affixes & Reforging — playtest qualification inventory
 
 **Status: standalone source verification, including real-client inventory application; not a release or friends-world qualification.** Match source and packaged JAR before attributing results to a candidate.
 

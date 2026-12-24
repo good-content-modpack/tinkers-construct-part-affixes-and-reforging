@@ -6,7 +6,7 @@ plugins {
 ext {
     modId = 'better_tinkers_loot_affixes'
     artifactName = 'better-tinkers-loot-affixes'
-    modName = "Tinkers' Part Affixes & Reforging"
+    modName = "Tinkers' Construct: Part Affixes & Reforging"
     modGroupId = 'com.bettercontent'
     modDescription = 'Affixed Tinkers parts found throughout the world.'
 }
