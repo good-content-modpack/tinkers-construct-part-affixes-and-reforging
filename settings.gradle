@@ -6,4 +6,4 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'better-tinkers-loot-affixes'
+rootProject.name = 'tinkers-construct-part-affixes-and-reforging'

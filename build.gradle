@@ -4,10 +4,10 @@ plugins {
 }
 
 ext {
-    modId = 'better_tinkers_loot_affixes'
-    artifactName = 'better-tinkers-loot-affixes'
+    modId = 'part_affixes'
+    artifactName = 'tinkers-construct-part-affixes-and-reforging'
     modName = "Tinkers' Construct: Part Affixes & Reforging"
-    modGroupId = 'com.bettercontent'
+    modGroupId = 'com.goodcontent'
     modDescription = 'Affixed Tinkers parts found throughout the world.'
 }
 
@@ -22,7 +22,7 @@ dependencies {
     runtimeOnly fg.deobf(tconstructDep)
 }
 
-def stationMixin = 'better_tinkers_loot_affixes.mixins.json'
+def stationMixin = 'part_affixes.mixins.json'
 jar.manifest.attributes('MixinConfigs': stationMixin)
 minecraft.runs.configureEach { args '--mixin.config', stationMixin }
 
@@ -41,7 +41,7 @@ tasks.register('verifyFull') {
 
 tasks.named('headlessGameTest').configure {
     doLast {
-        def gameTestSource = file('src/main/kotlin/com/bettercontent/bettertinkerslootaffixes/TConAffixGameTests.kt')
+        def gameTestSource = file('src/main/kotlin/com/goodcontent/partaffixes/TConAffixGameTests.kt')
         def expectedTests = gameTestSource.readLines().count { it.contains('@GameTest(') }
         def gameTestLog = new File(project.ext.nativeGameTestDirectory, 'logs/latest.log')
         def successMarker = "All ${expectedTests} required tests passed"
