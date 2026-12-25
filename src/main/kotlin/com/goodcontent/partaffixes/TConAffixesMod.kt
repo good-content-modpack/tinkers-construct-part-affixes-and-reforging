@@ -13,6 +13,7 @@ class TConAffixesMod {
         com.goodcontent.partaffixes.diagnostics.RuntimeDiagnostics.initialize()
         val modBus = FMLJavaModLoadingContext.get().modEventBus
         AffixItems.REGISTRY.register(modBus)
+        FieldMaintenance.registry.register(modBus)
         AffixModifiers.REGISTRY.register(modBus)
         AffixLootModifiers.REGISTRY.register(modBus)
         AffixNetwork.register()

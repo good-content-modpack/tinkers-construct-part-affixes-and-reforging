@@ -27,9 +27,6 @@ internal enum class AffixOperationResult {
 
 internal object AffixCrafting {
     const val MUTATION_LOCKED_TAG = "part_affixes_mutation_locked"
-    const val SALVAGE_BAND_TAG = "part_affixes_salvage_band"
-    const val SALVAGE_SEED_TAG = "part_affixes_salvage_seed"
-    const val SALVAGE_SPENT_TAG = "part_affixes_salvage_spent"
     const val ORIGIN_TAG = "part_affixes_origin"
     const val PROVENANCE_TAG = "part_affixes_provenance"
     const val NATURAL_TAG = "part_affixes_natural"
@@ -67,20 +64,6 @@ internal object AffixCrafting {
         return AffixOperationResult.APPLIED
     }
 
-    fun salvage(stack: ItemStack): List<AffixCurrencyType>? {
-        if (profile(stack) == null || TConAffixRewards.existingToolAffixes(stack).isEmpty()) return null
-        TConAffixRewards.writeToolAffixes(stack, emptyList())
-        val tag = stack.orCreateTag
-        if (tag.getBoolean(SALVAGE_SPENT_TAG)) return emptyList()
-        tag.putBoolean(SALVAGE_SPENT_TAG, true)
-        val band = tag.getInt(SALVAGE_BAND_TAG).coerceIn(0, 4)
-        if (band == 0) return emptyList()
-        val random = RandomSource.create(tag.getLong(SALVAGE_SEED_TAG))
-        val common = List(band.coerceAtMost(3)) { rollSalvageCommon(random) }.toMutableList()
-        if (band == 4 && random.nextFloat() < 0.10f) common += AffixCurrencyType.MUTATE
-        return common
-    }
-
     /** Draw exactly one eligible index before rebuilding the list, so Shearing removes one affix. */
     internal fun removeOneAffix(affixes: List<CompoundTag>, drawIndex: (Int) -> Int): List<CompoundTag> {
         if (affixes.isEmpty()) return affixes
@@ -89,29 +72,11 @@ internal object AffixCrafting {
         return affixes.filterIndexed { index, _ -> index != selected }.map(CompoundTag::copy)
     }
 
-    fun stampNatural(stack: ItemStack, origin: AffixOrigin, provenance: String, random: RandomSource) {
-        val affixes = TConAffixRewards.existingToolAffixes(stack)
+    fun stampNatural(stack: ItemStack, origin: AffixOrigin, provenance: String) {
         val tag = stack.orCreateTag
         tag.putString(ORIGIN_TAG, origin.id)
         tag.putString(PROVENANCE_TAG, provenance)
         tag.putBoolean(NATURAL_TAG, true)
-        tag.putBoolean(SALVAGE_SPENT_TAG, false)
-        tag.putInt(SALVAGE_BAND_TAG, salvageBand(affixes, origin))
-        tag.putLong(SALVAGE_SEED_TAG, random.nextLong())
-    }
-
-    internal fun salvageBand(affixes: List<CompoundTag>, origin: AffixOrigin): Int {
-        if (affixes.isEmpty()) return 0
-        val quality = affixes.sumOf { affix ->
-            val tier = affix.getInt("tier")
-            if (tier <= 0) 4 else (6 - tier).coerceIn(1, 5)
-        } + affixes.size + if (origin == AffixOrigin.GLOBAL) 0 else 3
-        return when {
-            quality >= 29 -> 4
-            quality >= 20 -> 3
-            quality >= 12 -> 2
-            else -> 1
-        }
     }
 
     private fun preserveSide(
@@ -213,11 +178,5 @@ internal object AffixCrafting {
         val tag = stack.orCreateTag
         tag.putString(ORIGIN_TAG, origin.id)
         tag.putBoolean(NATURAL_TAG, false)
-    }
-
-    private fun rollSalvageCommon(random: RandomSource): AffixCurrencyType = when (random.nextInt(10)) {
-        in 0..5 -> AffixCurrencyType.RECAST
-        in 6..7 -> AffixCurrencyType.REMOVE
-        else -> AffixCurrencyType.ADD
     }
 }

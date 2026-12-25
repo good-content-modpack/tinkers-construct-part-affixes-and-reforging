@@ -39,12 +39,6 @@ internal object AffixClientEvents {
                     event.isCanceled = true
                     return
                 }
-                if (armed == null && Screen.hasShiftDown() && AffixCrafting.canTarget(hovered.item) &&
-                    TConAffixRewards.existingToolAffixes(hovered.item).isNotEmpty()) {
-                    openConfirmation(screen, request(screen, null, hovered))
-                    event.isCanceled = true
-                    return
-                }
             }
             if (armed != null) {
                 armed = null
@@ -114,9 +108,8 @@ internal object AffixClientEvents {
     }
 
     private fun openConfirmation(parent: AbstractContainerScreen<*>, packet: AffixInventoryActionPacket) {
-        val key = if (packet.salvage) "salvage" else "mutate"
-        val title = Component.translatable("screen.part_affixes.$key.title")
-        val message = Component.translatable("screen.part_affixes.$key.message")
+        val title = Component.translatable("screen.part_affixes.mutate.title")
+        val message = Component.translatable("screen.part_affixes.mutate.message")
         Minecraft.getInstance().execute {
             Minecraft.getInstance().setScreen(ConfirmScreen({ accepted ->
                 Minecraft.getInstance().setScreen(parent)
@@ -127,15 +120,14 @@ internal object AffixClientEvents {
         }
     }
 
-    private fun request(screen: AbstractContainerScreen<*>, selected: Armed?, target: Slot): AffixInventoryActionPacket =
+    private fun request(screen: AbstractContainerScreen<*>, selected: Armed, target: Slot): AffixInventoryActionPacket =
         AffixInventoryActionPacket(
             screen.menu.containerId,
-            selected?.slot ?: -1,
+            selected.slot,
             target.containerSlot,
-            selected?.type?.name.orEmpty(),
+            selected.type.name,
             AffixNetwork.fingerprint(target.item),
-            nextNonce(),
-            selected == null
+            nextNonce()
         )
 
     private fun nextNonce(): Long {

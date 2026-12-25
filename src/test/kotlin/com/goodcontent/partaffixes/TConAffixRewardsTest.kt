@@ -254,11 +254,11 @@ class TConAffixRewardsTest {
     }
 
     @Test
-    fun salvageQualityAndCurrencyTablesCoverTheirContracts() {
-        val faint = listOf(affix("tconstruct:durability", 0.03, "test:part").apply { putInt("tier", 5) })
-        val sovereign = List(6) { index -> affix("test:stat_$index", 0.20, "test:part").apply { putInt("tier", 1) } }
-        assertEquals(1, AffixCrafting.salvageBand(faint, AffixOrigin.GLOBAL))
-        assertEquals(4, AffixCrafting.salvageBand(sovereign, AffixOrigin.NETHER))
+    fun independentCurrencyDropsCoverAllOperationsWithoutSalvage() {
+        assertEquals(mapOf(AffixCurrencyType.RECAST to 40, AffixCurrencyType.ADD to 30,
+            AffixCurrencyType.REMOVE to 20, AffixCurrencyType.PRESERVE_PREFIXES to 4,
+            AffixCurrencyType.PRESERVE_SUFFIXES to 4, AffixCurrencyType.MUTATE to 2),
+            (0..99).groupingBy(GlobalAffixLoot::currencyForRoll).eachCount())
 
         val seen = buildSet {
             val random = RandomSource.create(918273L)
@@ -315,8 +315,7 @@ class TConAffixRewardsTest {
             targetSlot = 35,
             currencyType = AffixCurrencyType.PRESERVE_SUFFIXES.name,
             targetFingerprint = -1234567,
-            nonce = Long.MAX_VALUE - 2,
-            salvage = true
+            nonce = Long.MAX_VALUE - 2
         )
         val buffer = FriendlyByteBuf(Unpooled.buffer())
         original.encode(buffer)

@@ -21,8 +21,8 @@ class AffixKillEligibilityTest {
 
     @Test
     fun `Bumblezone uses Font rates without changing the shared reward pool`() {
-        val global = GlobalAffixLoot.KillDropRates(0.015, 0.10)
-        val font = GlobalAffixLoot.KillDropRates(0.04, 0.16)
+        val global = GlobalAffixLoot.KillDropRates(0.05, 0.05)
+        val font = GlobalAffixLoot.KillDropRates(0.08, 0.08)
         for (id in listOf("minecraft:overworld", "minecraft:the_end")) {
             assertEquals(global, GlobalAffixLoot.killDropRates(ResourceLocation(id)), id)
         }

@@ -79,15 +79,14 @@ object GlobalAffixLoot {
         )
     }
 
-    internal fun rollKillCurrency(random: net.minecraft.util.RandomSource): AffixCurrencyType {
-        val roll = random.nextInt(100)
-        return when {
-            roll < 45 -> AffixCurrencyType.RECAST
-            roll < 70 -> AffixCurrencyType.REMOVE
-            roll < 85 -> AffixCurrencyType.ADD
-            roll < 90 -> AffixCurrencyType.PRESERVE_PREFIXES
-            roll < 95 -> AffixCurrencyType.PRESERVE_SUFFIXES
-            else -> AffixCurrencyType.MUTATE
-        }
+    internal fun rollKillCurrency(random: net.minecraft.util.RandomSource) = currencyForRoll(random.nextInt(100))
+
+    internal fun currencyForRoll(roll: Int) = when {
+        roll < 40 -> AffixCurrencyType.RECAST
+        roll < 70 -> AffixCurrencyType.ADD
+        roll < 90 -> AffixCurrencyType.REMOVE
+        roll < 94 -> AffixCurrencyType.PRESERVE_PREFIXES
+        roll < 98 -> AffixCurrencyType.PRESERVE_SUFFIXES
+        else -> AffixCurrencyType.MUTATE
     }
 }

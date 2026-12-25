@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
 
 internal object AffixNetwork {
-    private const val VERSION = "1"
+    private const val VERSION = "2"
     private val lastNonce = ConcurrentHashMap<UUID, Long>()
     val CHANNEL: SimpleChannel = NetworkRegistry.newSimpleChannel(
         ResourceLocation(TConAffixesMod.MOD_ID, "main"),
@@ -54,19 +54,6 @@ internal object AffixNetwork {
         if (packet.targetSlot !in 0 until inventory.containerSize) { observe(packet, player, "rejected", "target_slot"); return }
         val target = inventory.getItem(packet.targetSlot)
         if (target.isEmpty || fingerprint(target) != packet.targetFingerprint || !AffixCrafting.canTarget(target)) { observe(packet, player, "rejected", "target_changed_or_ineligible"); return }
-
-        if (packet.salvage) {
-            val payout = AffixCrafting.salvage(target) ?: run { observe(packet, player, "rejected", "no_salvage"); return }
-            payout.groupingBy { it }.eachCount().forEach { (type, count) ->
-                val reward = AffixItems.stack(type, count)
-                if (!inventory.add(reward)) player.drop(reward, false)
-            }
-            player.level().playSound(null, player.blockPosition(), SoundEvents.GRINDSTONE_USE, SoundSource.PLAYERS, 0.7f, 0.9f)
-            inventory.setChanged()
-            player.containerMenu.broadcastChanges()
-            observe(packet, player, "committed", "salvage_spent_rewards_dispatched")
-            return
-        }
 
         if (packet.sourceSlot !in 0 until inventory.containerSize || packet.sourceSlot == packet.targetSlot) { observe(packet, player, "rejected", "source_slot"); return }
         val source = inventory.getItem(packet.sourceSlot)
@@ -110,8 +97,7 @@ internal data class AffixInventoryActionPacket(
     val targetSlot: Int,
     val currencyType: String,
     val targetFingerprint: Int,
-    val nonce: Long,
-    val salvage: Boolean
+    val nonce: Long
 ) {
     fun encode(buffer: FriendlyByteBuf) {
         buffer.writeVarInt(menuId)
@@ -120,7 +106,6 @@ internal data class AffixInventoryActionPacket(
         buffer.writeUtf(currencyType, 48)
         buffer.writeInt(targetFingerprint)
         buffer.writeLong(nonce)
-        buffer.writeBoolean(salvage)
     }
 
     fun handle(context: Supplier<NetworkEvent.Context>) {
@@ -136,8 +121,7 @@ internal data class AffixInventoryActionPacket(
             buffer.readVarInt(),
             buffer.readUtf(48),
             buffer.readInt(),
-            buffer.readLong(),
-            buffer.readBoolean()
+            buffer.readLong()
         )
         fun handle(packet: AffixInventoryActionPacket, context: Supplier<NetworkEvent.Context>) = packet.handle(context)
     }

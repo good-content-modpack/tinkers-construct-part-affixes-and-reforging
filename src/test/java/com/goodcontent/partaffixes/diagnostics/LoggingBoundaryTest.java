@@ -11,7 +11,7 @@ final class LoggingBoundaryTest {
         assertTrue(source.contains("FeatureObservation.inventory"), "FeatureObservation.inventory");
         assertTrue(source.contains("affix.inventory"), "affix.inventory");
         assertTrue(source.contains("replay"), "replay");
-        assertTrue(source.contains("salvage_spent_rewards_dispatched"), "salvage_spent_rewards_dispatched");
+        assertTrue(source.contains("source_slot") && !source.contains("salvage"), "Reforging requires currency; no salvage dispatch");
         assertFalse(source.contains("fields(\"nbt\""));
         assertFalse(source.contains("fields(\"payload\""));
         assertFalse(source.contains("fields(\"seed\""));

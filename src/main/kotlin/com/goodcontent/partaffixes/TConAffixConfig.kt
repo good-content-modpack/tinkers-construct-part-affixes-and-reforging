@@ -3,10 +3,10 @@ package com.goodcontent.partaffixes
 import net.minecraftforge.common.ForgeConfigSpec
 
 object TConAffixConfig {
-    private const val DEFAULT_HOSTILE_DROP_CHANCE = 0.015
-    private const val DEFAULT_FONT_DROP_CHANCE = 0.04
-    private const val DEFAULT_HOSTILE_CURRENCY_CHANCE = 0.10
-    private const val DEFAULT_FONT_CURRENCY_CHANCE = 0.16
+    private const val DEFAULT_HOSTILE_DROP_CHANCE = 0.05
+    private const val DEFAULT_FONT_DROP_CHANCE = 0.08
+    private const val DEFAULT_HOSTILE_CURRENCY_CHANCE = 0.05
+    private const val DEFAULT_FONT_CURRENCY_CHANCE = 0.08
     private const val DEFAULT_CHEST_CACHE_CHANCE = 0.06
     private const val DEFAULT_CHEST_CURRENCY_CHANCE = 0.15
     private val BLOCKED_MATERIALS = setOf(

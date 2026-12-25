@@ -27,6 +27,72 @@ import java.util.UUID
 @GameTestHolder(TConAffixesMod.MOD_ID)
 @PrefixGameTestTemplate(false)
 object TConAffixGameTests {
+    private fun checkFieldMaintenance(helper: GameTestHelper, head: ToolPartItem, affix: CompoundTag) {
+        val level = helper.level
+        val rng = RandomSource.create(312L)
+        val pick = FieldLoot.tool(rng, "tconstruct:pickaxe")
+        helper.assertTrue(!pick.isEmpty && pick.damageValue * 10 >= pick.maxDamage && pick.damageValue * 5 <= pick.maxDamage,
+            "Field pickaxe must have 80–90% durability")
+        val player = testPlayer(helper, "field-grid")
+        // A detached recipe grid must not broadcast previews to the fixture's unconnected player.
+        val menu = net.minecraft.world.inventory.ChestMenu.threeRows(1, player.inventory)
+        val grid = net.minecraft.world.inventory.TransientCraftingContainer(menu, 2, 2)
+        val recipe = level.recipeManager.byKey(net.minecraft.resources.ResourceLocation("part_affixes:field_maintenance")).orElseThrow() as FieldMaintenance
+        fun craft(base: ItemStack, input: ItemStack): ItemStack {
+            val original = base.copy()
+            val ingredient = input.copy()
+            grid.setItem(0, base)
+            grid.setItem(3, input)
+            helper.assertTrue(recipe.matches(grid, level), "No maintenance match: $base + $input")
+            val result = recipe.assemble(grid, level.registryAccess())
+            helper.assertTrue(!result.isEmpty && ItemStack.matches(original, base) && ItemStack.matches(ingredient, input), "Destructive crafting preview")
+            helper.assertTrue(recipe.getRemainingItems(grid).all { it.isEmpty }, "Replacement returned an item")
+            return result
+        }
+        val same = head.withMaterial(ToolStack.from(pick).getMaterial(0).variant)
+        TConAffixRewards.writeToolAffixes(same, listOf(affix))
+        val upgraded = craft(pick, same)
+        helper.assertTrue(TConAffixRewards.existingToolAffixes(upgraded).size == 1 && upgraded.damageValue == pick.damageValue,
+            "Identical material did not replace affixes while preserving wear")
+        val copper = MaterialId("tconstruct", "copper")
+        val changed = craft(upgraded, head.withMaterial(copper))
+        helper.assertTrue(TConAffixRewards.existingToolAffixes(changed).isEmpty() && changed.damageValue > 0,
+            "Material swap kept old affixes or erased wear")
+        val repaired = craft(changed, ItemStack(net.minecraft.world.item.Items.COPPER_INGOT, 4))
+        helper.assertTrue(repaired.damageValue < changed.damageValue, "Matching ingot did not repair tool")
+        grid.setItem(3, ItemStack(net.minecraft.world.item.Items.DIRT))
+        helper.assertTrue(!recipe.matches(grid, level), "Unrelated repair material accepted")
+
+        val sword = FieldLoot.tool(rng, "tconstruct:sword")
+        val handle = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+            net.minecraft.resources.ResourceLocation("tconstruct:tool_handle")) as ToolPartItem
+        val replacement = handle.withMaterial(copper)
+        TConAffixRewards.writeToolAffixes(replacement, listOf(affix.copy()))
+        for ((position, slot) in listOf(0 to 1, 1 to 2)) {
+            grid.setItem(3, ItemStack.EMPTY)
+            grid.setItem(position, replacement)
+            grid.setItem(1 - position, sword)
+            val swapped = recipe.assemble(grid, level.registryAccess())
+            helper.assertTrue(!swapped.isEmpty && ToolStack.from(swapped).getMaterial(slot).sameVariant(copper),
+                "Wrong duplicate handle selected for column $position")
+            helper.assertTrue(TConAffixRewards.existingToolAffixes(swapped).single().getInt(TConAffixRewards.SOURCE_SLOT) == slot,
+                "Handle affix was attached to the wrong slot")
+        }
+        grid.setItem(1, ItemStack.EMPTY)
+        grid.setItem(2, replacement)
+        helper.assertTrue(!recipe.matches(grid, level), "Ambiguous vertical handle replacement accepted")
+        var wildcards = 0
+        repeat(100) { seed ->
+            val themed = RandomSource.create(seed.toLong()).nextInt(100) >= 5
+            val part = FieldLoot.part(RandomSource.create(seed.toLong()), "tconstruct:pickaxe")
+            val id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(part.item).toString()
+            helper.assertTrue(TConAffixRewards.existingToolAffixes(part).isNotEmpty(), "Chest part lacks affixes")
+            if (themed) helper.assertTrue(id in TConAffixRewards.partLayout(pick), "Unrelated themed part: $id")
+            else if (id !in TConAffixRewards.partLayout(pick)) wildcards++
+        }
+        helper.assertTrue(wildcards > 0, "Wildcard draws never left the pickaxe pool")
+    }
+
     class MutationProbe {
         val events = mutableListOf<com.goodcontent.partaffixes.api.event.RuinousFluxEvent>()
         @net.minecraftforge.eventbus.api.SubscribeEvent fun resolved(event: com.goodcontent.partaffixes.api.event.RuinousFluxEvent) { events += event }
@@ -37,7 +103,7 @@ object TConAffixGameTests {
         val target = TConAffixRewards.rollAffixedPart(RandomSource.create(881L), AffixOrigin.GLOBAL, "gametest")!!
         val currency = AffixItems.stack(AffixCurrencyType.MUTATE, 2)
         player.inventory.setItem(0,currency); player.inventory.setItem(1,target)
-        val packet = AffixInventoryActionPacket(player.containerMenu.containerId,0,1,AffixCurrencyType.MUTATE.name,AffixNetwork.fingerprint(target),500L,false)
+        val packet = AffixInventoryActionPacket(player.containerMenu.containerId,0,1,AffixCurrencyType.MUTATE.name,AffixNetwork.fingerprint(target),500L)
         val probe=MutationProbe();net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(probe)
         try {
             AffixNetwork.handle(packet.copy(targetFingerprint=packet.targetFingerprint+1,nonce=499L),player)
@@ -71,7 +137,7 @@ object TConAffixGameTests {
             (original.item as ToolPartItem).getMaterial(original), "Saved cache reward changed material")
         helper.assertTrue(TConAffixRewards.existingToolAffixes(restored) == TConAffixRewards.existingToolAffixes(original),
             "Saved cache reward lost affixes")
-        helper.assertTrue(restored.tag == original.tag, "Saved cache reward changed origin or salvage metadata")
+        helper.assertTrue(restored.tag == original.tag, "Saved cache reward changed origin or affix metadata")
         assertStampedReward(helper, restored, AffixOrigin.GLOBAL)
         helper.succeed()
     }
@@ -161,8 +227,7 @@ object TConAffixGameTests {
             1,
             AffixCurrencyType.REMOVE.name,
             targetFingerprint,
-            10L,
-            false
+            10L
         )
         AffixNetwork.handle(valid, player)
         helper.assertTrue(source.count == 1, "Applied packet did not consume exactly one currency")
@@ -207,7 +272,7 @@ object TConAffixGameTests {
             player.inventory.setItem(1, target)
             player.random.setSeed(if (type == AffixCurrencyType.MUTATE) firstSeed { it < 0.35f } else 438L)
             val packet = AffixInventoryActionPacket(player.containerMenu.containerId, 0, 1, type.name,
-                AffixNetwork.fingerprint(target), type.ordinal.toLong() + 1L, false)
+                AffixNetwork.fingerprint(target), type.ordinal.toLong() + 1L)
             AffixNetwork.handle(packet, player)
             val after = TConAffixRewards.existingToolAffixes(target)
             helper.assertTrue(source.count == 1, "$type did not consume exactly one of the registered items")
@@ -336,12 +401,16 @@ object TConAffixGameTests {
         )
         helper.assertTrue(destroyedMutation.isEmpty, "Destructive mutation did not consume the part")
 
-        val salvage = base.copy()
-        val payout = AffixCrafting.salvage(salvage)
-        helper.assertTrue(payout != null, "Natural affixed part could not be salvaged")
-        helper.assertTrue(TConAffixRewards.existingToolAffixes(salvage).isEmpty(), "Salvage did not strip affixes")
-        TConAffixRewards.writeToolAffixes(salvage, originalAffixes.take(1))
-        helper.assertTrue(AffixCrafting.salvage(salvage).orEmpty().isEmpty(), "Spent salvage metadata paid out twice")
+        val player = testPlayer(helper, "no-refund")
+        val oldPart = base.copy().apply { orCreateTag.putInt("part_affixes_salvage_band", 4) }
+        player.inventory.setItem(1, oldPart)
+        val snapshot = player.inventory.items.map { it.copy() }
+        repeat(2) { attempt ->
+            AffixNetwork.handle(AffixInventoryActionPacket(player.containerMenu.containerId, -1, 1, "",
+                AffixNetwork.fingerprint(oldPart), 100L + attempt), player)
+            helper.assertTrue(snapshot.indices.all { ItemStack.matches(snapshot[it], player.inventory.getItem(it)) },
+                "A currency-free request changed a legacy part or paid out a refund")
+        }
         helper.succeed()
     }
 
@@ -369,6 +438,7 @@ object TConAffixGameTests {
             val definition = checkNotNull(TConAffixRewards.definition(id))
             return TConAffixRewards.createAffix(definition, definition.tiers.first(), "tconstruct:pick_head", RandomSource.create(33L))
         }
+        checkFieldMaintenance(helper, head, roll("vital_temper"))
         val damage = roll("vital_temper")
         val incompatible = roll("straight_shot")
         TConAffixRewards.writeToolAffixes(affixedHead, listOf(damage, incompatible))
@@ -466,7 +536,6 @@ object TConAffixGameTests {
         helper.assertTrue(tag!!.getString(AffixCrafting.ORIGIN_TAG) == origin.id, "Reward origin does not match ${origin.id}")
         helper.assertTrue(tag.getString(AffixCrafting.PROVENANCE_TAG) == provenance, "Reward provenance does not match $provenance")
         helper.assertTrue(tag.getBoolean(AffixCrafting.NATURAL_TAG), "Reward is not marked natural")
-        helper.assertTrue(tag.contains(AffixCrafting.SALVAGE_SEED_TAG), "Reward has no immutable salvage seed")
-        helper.assertTrue(tag.getInt(AffixCrafting.SALVAGE_BAND_TAG) in 1..4, "Reward salvage band is outside 1..4")
+        helper.assertTrue(tag.allKeys.none { it.startsWith("part_affixes_salvage_") }, "New reward contains salvage metadata")
     }
 }

@@ -309,13 +309,14 @@ object TConAffixRewards {
     internal fun rollAffixedPart(
         random: RandomSource,
         origin: AffixOrigin = AffixOrigin.GLOBAL,
-        provenance: String = "unknown"
+        provenance: String = "unknown",
+        allowedParts: Set<String>? = null
     ): ItemStack? {
         if (!ModList.get().isLoaded(TCON_MODID) || !MaterialRegistry.isFullyLoaded()) return null
         val exclusiveRoll = origin != AffixOrigin.GLOBAL && random.nextFloat() < 0.35f
-        var candidates = partCandidates(origin, exclusiveRoll)
+        var candidates = partCandidates(origin, exclusiveRoll, allowedParts)
         if (candidates.isEmpty() && exclusiveRoll) {
-            candidates = partCandidates(origin, false)
+            candidates = partCandidates(origin, false, allowedParts)
         }
         if (candidates.isEmpty()) return null
 
@@ -331,7 +332,7 @@ object TConAffixRewards {
             guaranteeOriginAffix = origin != AffixOrigin.GLOBAL
         )
         writeToolAffixes(stack, affixes)
-        AffixCrafting.stampNatural(stack, origin, provenance, random)
+        AffixCrafting.stampNatural(stack, origin, provenance)
         return stack
     }
 
@@ -368,12 +369,9 @@ object TConAffixRewards {
         }
         if (tag.getBoolean(AffixCrafting.MUTATION_LOCKED_TAG)) {
             event.toolTip += Component.literal("Mutation locked").withStyle(ChatFormatting.DARK_RED)
-        } else if (tag.getBoolean(AffixCrafting.SALVAGE_SPENT_TAG)) {
-            event.toolTip += Component.literal("Salvage spent").withStyle(ChatFormatting.DARK_GRAY)
         } else if (!tag.getBoolean(AffixCrafting.NATURAL_TAG)) {
             event.toolTip += Component.literal("Forged").withStyle(ChatFormatting.GRAY)
         }
-        event.toolTip += Component.translatable("tooltip.part_affixes.salvage_hint").withStyle(ChatFormatting.DARK_GRAY)
     }
 
     internal fun rollAffixes(
@@ -513,9 +511,9 @@ object TConAffixRewards {
         return (1..4).any { tier -> materialsByTier[tier].orEmpty().isNotEmpty() && weights.getOrElse(tier - 1) { 0 } > 0 }
     }
 
-    private fun partCandidates(origin: AffixOrigin, exclusive: Boolean): List<PartCandidate> {
+    private fun partCandidates(origin: AffixOrigin, exclusive: Boolean, allowedParts: Set<String>?): List<PartCandidate> {
         return allPartProfiles
-            .filter { AffixOrigins.allowsPart(origin, it.itemId, exclusive) }
+            .filter { (allowedParts == null || it.itemId in allowedParts) && AffixOrigins.allowsPart(origin, it.itemId, exclusive) }
             .mapNotNull { profile ->
                 val item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(profile.itemId) ?: return@mapNotNull null)
                     ?.takeUnless { it.defaultInstance.isEmpty } as? ToolPartItem
@@ -617,7 +615,7 @@ object TConAffixRewards {
         return replacePartAffixes(result, layout, parts)
     }
 
-    private fun partLayout(result: ItemStack): List<String> = ToolPartsHook.parts(ToolStack.from(result).definition)
+    internal fun partLayout(result: ItemStack): List<String> = ToolPartsHook.parts(ToolStack.from(result).definition)
         .map { partId(it.asItem()) }
 
     private fun partId(item: Item): String = ForgeRegistries.ITEMS.getKey(item)?.toString().orEmpty()
@@ -861,7 +859,7 @@ object TConAffixRewards {
         return allPartProfiles.firstOrNull { it.itemId == id }
     }
 
-    private fun isBuiltTConTool(stack: ItemStack): Boolean =
+    internal fun isBuiltTConTool(stack: ItemStack): Boolean =
         !stack.isEmpty && stack.item is IModifiable && ToolStack.isInitialized(stack)
 
     private fun affix(
