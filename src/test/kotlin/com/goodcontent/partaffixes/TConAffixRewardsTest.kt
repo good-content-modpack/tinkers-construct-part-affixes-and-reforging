@@ -15,6 +15,19 @@ import kotlin.test.assertTrue
 
 class TConAffixRewardsTest {
     @Test
+    fun fieldPartsRollEachGlobalShapeOnceAndCanWinTogether() {
+        val ids = TConAffixRewards.partProfiles.map { it.itemId }
+        assertEquals(24, ids.distinct().size)
+        assertEquals(ids, FieldLoot.rollPartIds(0.03) { 0.029f })
+        assertTrue(FieldLoot.rollPartIds(0.03) { 0.031f }.isEmpty())
+        var rolls = 0
+        val alternate = FieldLoot.rollPartIds(0.03) { if (rolls++ % 2 == 0) 0f else 0.99f }
+        assertEquals(ids.size, rolls)
+        assertEquals(ids.filterIndexed { i, _ -> i % 2 == 0 }, alternate)
+        assertTrue(ids.none { it in AffixOrigins.exclusiveParts })
+    }
+
+    @Test
     fun qualifiedAffixTooltipsKeepRollsAndDescribeEachEffectWithoutChangingSavedNames() {
         fun sample(id: String): CompoundTag {
             val definition = TConAffixRewards.affixPool.single { it.id == id }

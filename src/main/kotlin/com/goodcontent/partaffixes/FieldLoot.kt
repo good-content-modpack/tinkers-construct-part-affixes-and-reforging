@@ -17,9 +17,25 @@ import slimeknights.tconstruct.library.tools.nbt.ToolStack
 object FieldLoot {
     private val heads = listOf("bone", "rock#stone", "flint")
 
+    // One independent chance per global shape, not per material, affix or tool using it.
+    internal fun rollPartIds(rate: Double, draw: () -> Float): List<String> =
+        TConAffixRewards.partProfiles.mapNotNull { profile ->
+            profile.itemId.takeIf { AffixOrigins.allowsPart(AffixOrigin.GLOBAL, it, false) && draw() < rate }
+        }
+
+    @JvmStatic fun addGeneralParts(random: RandomSource, rate: Double, loot: MutableList<ItemStack>) {
+        for (id in rollPartIds(rate, random::nextFloat)) {
+            val part = TConAffixRewards.rollAffixedPart(random, AffixOrigin.GLOBAL, "field_chest", setOf(id))
+            if (part != null && !part.isEmpty) loot.add(part)
+        }
+    }
+
+    @JvmStatic fun isOverworld(level: net.minecraft.world.level.Level): Boolean =
+        level.dimension() == net.minecraft.world.level.Level.OVERWORLD
+
     /** Replace legacy chest injections only on the final, explicitly assigned Overworld roll. */
     @JvmStatic fun prepare(level: net.minecraft.world.level.Level, loot: MutableList<ItemStack>): Boolean {
-        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return false
+        if (!isOverworld(level)) return false
         loot.removeIf { it.item == AffixItems.CACHE.get() || AffixItems.type(it) != null }
         return true
     }
